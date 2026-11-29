@@ -1,9 +1,11 @@
 import 'package:esketit_music_console/esketit_rest_api/mcp/esketit_rest_api_mcp_settings_repository.dart';
 import 'package:esketit_music_console/use_case/mcp/mcp_settings_repository.dart';
+import 'package:esketit_music_console/domain/account_deletion_request.dart';
 import 'package:esketit_music_console/domain/album.dart';
 import 'package:esketit_music_console/domain/author.dart';
 import 'package:esketit_music_console/domain/catalog_publication_status.dart';
 import 'package:esketit_music_console/domain/catalog_submission.dart';
+import 'package:esketit_music_console/esketit_rest_api/account_deletion/esketit_rest_api_account_deletion_requests_repository.dart';
 import 'package:esketit_music_console/esketit_rest_api/access_control/esketit_rest_api_access_control_repository.dart';
 import 'package:esketit_music_console/esketit_rest_api/auth/authenticated_http_client_proxy.dart';
 import 'package:esketit_music_console/esketit_rest_api/auth/esketit_rest_api_auth_repository.dart';
@@ -14,6 +16,7 @@ import 'package:esketit_music_console/esketit_rest_api/track/esketit_rest_api_tr
 import 'package:esketit_music_console/esketit_rest_api/youtube/esketit_rest_api_youtube_cookies_repository.dart';
 import 'package:esketit_music_console/esketit_rest_api/youtube/esketit_rest_api_youtube_import_repository.dart';
 import 'package:esketit_music_console/observability/sentry_import_repositories.dart';
+import 'package:esketit_music_console/ui/account_deletion/account_deletion_requests_screen.dart';
 import 'package:esketit_music_console/ui/access_control/access_control_screen.dart';
 import 'package:esketit_music_console/ui/album/albums_list_screen.dart';
 import 'package:esketit_music_console/ui/album/albums_support.dart';
@@ -28,6 +31,7 @@ import 'package:esketit_music_console/ui/track/edit_track_screen.dart';
 import 'package:esketit_music_console/ui/utilities/utilities_screen.dart';
 import 'package:esketit_music_console/unassigned_layer/http_package_http_client.dart';
 import 'package:esketit_music_console/unassigned_layer/shared_preferences_auth_session_storage.dart';
+import 'package:esketit_music_console/use_case/account_deletion/account_deletion_requests_repository.dart';
 import 'package:esketit_music_console/use_case/access_control/access_control_repository.dart';
 import 'package:esketit_music_console/use_case/auth/bloc/auth_bloc.dart';
 import 'package:esketit_music_console/use_case/catalog_submission/catalog_submission_repository.dart';
@@ -110,6 +114,11 @@ class AppRoot extends StatelessWidget {
       providers: [
         RepositoryProvider<McpSettingsRepository>(
           create: (_) => EsketitRestApiMcpSettingsRepository(
+            httpClient: authenticatedHttpClient,
+          ),
+        ),
+        RepositoryProvider<AccountDeletionRequestsRepository>(
+          create: (_) => EsketitRestApiAccountDeletionRequestsRepository(
             httpClient: authenticatedHttpClient,
           ),
         ),
@@ -239,6 +248,7 @@ enum _MainDestination {
   albums,
   authors,
   catalogSubmissions,
+  accountDeletionRequests,
   utilities,
   settings,
 }
@@ -323,6 +333,7 @@ class _MainShellState extends State<MainShell> {
           ),
           _MainDestination.authors ||
           _MainDestination.catalogSubmissions ||
+          _MainDestination.accountDeletionRequests ||
           _MainDestination.utilities ||
           _MainDestination.settings => null,
         },
@@ -360,6 +371,10 @@ class _MainShellState extends State<MainShell> {
                           CatalogSubmissionsScreen(
                             key: ValueKey('catalog-submissions'),
                             onPathChanged: _onCatalogPathChanged,
+                          ),
+                        _MainDestination.accountDeletionRequests =>
+                          const AccountDeletionRequestsScreen(
+                            key: ValueKey('account-deletion-requests'),
                           ),
                         _MainDestination.utilities => const UtilitiesScreen(
                           key: ValueKey('utilities'),
@@ -841,11 +856,19 @@ class _MainShellState extends State<MainShell> {
           ) ??
           false,
     );
+    final canManageAccountDeletions = context.select(
+      (AuthBloc bloc) =>
+          bloc.state.session?.user.hasPermission(
+            accountDeletionManagePermission,
+          ) ??
+          false,
+    );
     return [
       _MainDestination.tracks,
       _MainDestination.albums,
       _MainDestination.authors,
       if (showCatalog) _MainDestination.catalogSubmissions,
+      if (canManageAccountDeletions) _MainDestination.accountDeletionRequests,
       _MainDestination.utilities,
       _MainDestination.settings,
     ];
@@ -874,6 +897,11 @@ class _MainShellState extends State<MainShell> {
       Icons.upload_file_outlined,
       Icons.upload_file,
       'Catalog submissions',
+    ),
+    _MainDestination.accountDeletionRequests => (
+      Icons.assignment_outlined,
+      Icons.assignment,
+      'Account deletions',
     ),
     _MainDestination.utilities => (
       Icons.build_outlined,
