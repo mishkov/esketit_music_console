@@ -12,6 +12,8 @@ class SubmissionTypeBadge extends StatelessWidget {
     final icon = switch (entityType) {
       CatalogSubmissionEntityType.author => Icons.person_outline,
       CatalogSubmissionEntityType.album => Icons.album_outlined,
+      CatalogSubmissionEntityType.authorUpdate ||
+      CatalogSubmissionEntityType.albumUpdate ||
       CatalogSubmissionEntityType.trackUpdate => Icons.difference_outlined,
       CatalogSubmissionEntityType.trackLyrics => Icons.lyrics_outlined,
       CatalogSubmissionEntityType.track => Icons.music_note_outlined,

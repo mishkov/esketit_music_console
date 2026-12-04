@@ -50,12 +50,16 @@ enum CatalogSubmissionEntityType {
   track('track', 'Track'),
   albumTrackOrder('album_track_order', 'Album track numbers'),
   trackLyrics('track_lyrics', 'Track lyrics'),
-  trackUpdate('track_update', 'Track update');
+  trackUpdate('track_update', 'Track update'),
+  authorUpdate('author_update', 'Author update'),
+  albumUpdate('album_update', 'Album update');
 
   const CatalogSubmissionEntityType(this.code, this.label);
 
   final String code;
   final String label;
+
+  bool get isMetadataUpdate => this == authorUpdate || this == albumUpdate;
 
   static CatalogSubmissionEntityType fromJson(Object? value) {
     return values.firstWhere(
@@ -159,6 +163,10 @@ class CatalogSubmission extends Equatable {
       'Track order for ${AlbumTrackOrderProposal.fromJson(retainedEntity).albumTitle}',
     CatalogSubmissionEntityType.trackUpdate =>
       'Update to ${((entity['after'] ?? snapshot['after']) as Map?)?['name'] ?? "Track #$entityId"}',
+    CatalogSubmissionEntityType.authorUpdate =>
+      'Update to ${(retainedEntity['after'] as Map?)?['currentName'] ?? "Author #$entityId"}',
+    CatalogSubmissionEntityType.albumUpdate =>
+      'Update to ${(retainedEntity['after'] as Map?)?['title'] ?? "Album #$entityId"}',
     CatalogSubmissionEntityType.trackLyrics =>
       'Lyrics for ${entity["name"] ?? snapshot["name"] ?? "Track #$entityId"}',
     CatalogSubmissionEntityType.track =>
@@ -193,6 +201,18 @@ class CatalogSubmission extends Equatable {
       entityType == CatalogSubmissionEntityType.trackUpdate &&
       canBeCancelled &&
       retainedEntity['isOutdated'] == true;
+
+  bool get isMetadataUpdateOutdated =>
+      entityType.isMetadataUpdate &&
+      canBeCancelled &&
+      (retainedEntity['isOutdated'] == true ||
+          retainedEntity['targetAvailable'] == false);
+
+  bool get isProposalOutdated =>
+      isAlbumTrackOrderOutdated ||
+      isLyricsProposalOutdated ||
+      isTrackUpdateOutdated ||
+      isMetadataUpdateOutdated;
 
   CatalogSubmissionFeedback? get latestFeedback =>
       feedback.isEmpty ? null : feedback.last;

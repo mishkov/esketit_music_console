@@ -193,9 +193,7 @@ class CatalogReviewController extends ChangeNotifier {
       return;
     }
     if (action == CatalogReviewAction.approve &&
-        (submission.isAlbumTrackOrderOutdated ||
-            submission.isTrackUpdateOutdated ||
-            submission.isLyricsProposalOutdated)) {
+        submission.isProposalOutdated) {
       errorMessage = 'This proposal is outdated. Request changes or reject it.';
       notifyListeners();
       return;

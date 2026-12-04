@@ -1,3 +1,4 @@
+import 'package:esketit_music_console/ui/catalog_submission/metadata_update_comparison_card.dart';
 import 'package:esketit_music_console/ui/catalog_submission/track_update_comparison_card.dart';
 import 'package:esketit_music_console/ui/catalog_submission/album_track_order_dialog.dart';
 import 'package:esketit_music_console/ui/catalog_submission/album_track_order_card.dart';
@@ -127,6 +128,7 @@ class _MySubmissionsScreenState extends State<MySubmissionsScreen> {
       item.status == CatalogSubmissionStatus.changesRequested &&
       item.entityType != CatalogSubmissionEntityType.trackUpdate &&
       item.entityType != CatalogSubmissionEntityType.trackLyrics &&
+      !item.entityType.isMetadataUpdate &&
       _hasPermission(catalogSubmissionsUpdateOwnPermission);
 
   bool _canCancel(CatalogSubmission item) =>
@@ -264,6 +266,8 @@ class _SubmissionCard extends StatelessWidget {
         leading: Icon(switch (submission.entityType) {
           CatalogSubmissionEntityType.author => Icons.person_outline,
           CatalogSubmissionEntityType.album => Icons.album_outlined,
+          CatalogSubmissionEntityType.authorUpdate ||
+          CatalogSubmissionEntityType.albumUpdate ||
           CatalogSubmissionEntityType.trackUpdate => Icons.difference_outlined,
           CatalogSubmissionEntityType.trackLyrics => Icons.lyrics_outlined,
           CatalogSubmissionEntityType.track => Icons.music_note_outlined,
@@ -324,6 +328,8 @@ class _SubmissionCard extends StatelessWidget {
           const SizedBox(height: 12),
           if (submission.entityType == CatalogSubmissionEntityType.trackUpdate)
             TrackUpdateComparisonCard(submission: submission),
+          if (submission.entityType.isMetadataUpdate)
+            MetadataUpdateComparisonCard(submission: submission),
           _JsonDetails(
             title:
                 submission.status == CatalogSubmissionStatus.rejected ||
@@ -436,6 +442,9 @@ class _EditSubmissionDialogState extends State<_EditSubmissionDialog> {
             CatalogSubmissionEntityType.trackUpdate =>
               (data['after'] as Map?)?['name'],
             CatalogSubmissionEntityType.trackLyrics => data['name'],
+            CatalogSubmissionEntityType.authorUpdate ||
+            CatalogSubmissionEntityType.albumUpdate =>
+              widget.submission.entityName,
           }?.toString() ??
           '',
     );
@@ -676,10 +685,12 @@ class _EditSubmissionDialogState extends State<_EditSubmissionDialog> {
     final repository = context.read<CatalogSubmissionRepository>();
     try {
       switch (widget.submission.entityType) {
+        case CatalogSubmissionEntityType.authorUpdate:
+        case CatalogSubmissionEntityType.albumUpdate:
         case CatalogSubmissionEntityType.trackUpdate:
         case CatalogSubmissionEntityType.trackLyrics:
           throw StateError(
-            'Correct lyrics proposals through the submission API or MCP.',
+            'Correct this proposal through its submission API or MCP tool.',
           );
         case CatalogSubmissionEntityType.albumTrackOrder:
           throw StateError('Use the track-number proposal editor.');

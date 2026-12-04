@@ -2,6 +2,7 @@ import 'package:esketit_music_console/domain/track_lyrics.dart';
 import 'package:esketit_music_console/ui/catalog_submission/review_lyrics_card.dart';
 import 'package:esketit_music_console/ui/catalog_submission/album_track_order_card.dart';
 import 'dart:convert';
+import 'package:esketit_music_console/ui/catalog_submission/metadata_update_comparison_card.dart';
 import 'package:esketit_music_console/ui/catalog_submission/track_update_comparison_card.dart';
 
 import 'package:esketit_music_console/domain/catalog_submission.dart';
@@ -338,6 +339,8 @@ class _ActiveReviewState extends State<_ActiveReview> {
           CatalogSubmissionEntityType.albumTrackOrder => 3,
           CatalogSubmissionEntityType.trackLyrics => 4,
           CatalogSubmissionEntityType.trackUpdate => 5,
+          CatalogSubmissionEntityType.authorUpdate => 6,
+          CatalogSubmissionEntityType.albumUpdate => 7,
         };
         final statusComparison =
             left.status == CatalogSubmissionStatus.pendingReview
@@ -423,6 +426,10 @@ class _ActiveReviewState extends State<_ActiveReview> {
                 ),
               ),
             if (current != null) ...[
+              if (current.entityType.isMetadataUpdate) ...[
+                MetadataUpdateComparisonCard(submission: current),
+                const SizedBox(height: 12),
+              ],
               if (current.entityType ==
                   CatalogSubmissionEntityType.trackUpdate) ...[
                 TrackUpdateComparisonCard(
@@ -479,13 +486,16 @@ class _ActiveReviewState extends State<_ActiveReview> {
               ],
               if (current.entityType != CatalogSubmissionEntityType.author &&
                   current.entityType !=
-                      CatalogSubmissionEntityType.trackUpdate) ...[
+                      CatalogSubmissionEntityType.trackUpdate &&
+                  !current.entityType.isMetadataUpdate) ...[
                 _AdditionalInfoCard(
                   additionalInfo: current.retainedEntity['additionalInfo'],
                 ),
                 const SizedBox(height: 12),
               ],
-              if (current.entityType != CatalogSubmissionEntityType.trackUpdate)
+              if (current.entityType !=
+                      CatalogSubmissionEntityType.trackUpdate &&
+                  !current.entityType.isMetadataUpdate)
                 ExternalLinksInformationCard(
                   additionalInfo: current.retainedEntity['additionalInfo'],
                 ),
@@ -510,7 +520,8 @@ class _ActiveReviewState extends State<_ActiveReview> {
                 ),
                 const SizedBox(height: 12),
               ],
-              if (current.entityType == CatalogSubmissionEntityType.author) ...[
+              if (current.entityType == CatalogSubmissionEntityType.author ||
+                  current.entityType.isMetadataUpdate) ...[
                 SubmissionHistoryCard(submission: current),
                 const SizedBox(height: 12),
               ],
@@ -582,9 +593,7 @@ class _ReviewNavigationHeader extends StatelessWidget {
           ],
         ),
         Text(
-          (submission?.isAlbumTrackOrderOutdated == true ||
-                  submission?.isTrackUpdateOutdated == true ||
-                  submission?.isLyricsProposalOutdated == true)
+          submission?.isProposalOutdated == true
               ? 'Outdated'
               : submission?.status == CatalogSubmissionStatus.pendingReview
               ? 'In review'
@@ -833,9 +842,7 @@ class _ReviewDecisionBar extends StatelessWidget {
               icon: const Icon(Icons.edit_note),
               label: const Text('Request changes'),
             ),
-            if (!submission.isAlbumTrackOrderOutdated &&
-                !submission.isLyricsProposalOutdated &&
-                !submission.isTrackUpdateOutdated)
+            if (!submission.isProposalOutdated)
               FilledButton.icon(
                 key: ValueKey('approve-${submission.id}'),
                 onPressed: controller.isMutating
