@@ -13,6 +13,59 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher/link.dart';
 
 void main() {
+  for (final (kind, width, outdated) in [
+    ('author', 1200.0, false),
+    ('album', 420.0, true),
+  ]) {
+    testWidgets('compares $kind updates and gates approval', (tester) async {
+      tester.view.physicalSize = Size(width, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = _MetadataReviewRepository(kind, outdated);
+      await tester.pumpWidget(
+        RepositoryProvider<CatalogSubmissionRepository>.value(
+          value: repository,
+          child: const MaterialApp(
+            home: Scaffold(body: ReviewQueueScreen(reviewerId: 8)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('start-review-7')));
+      await tester.pumpAndSettle();
+
+      final before = find.text('Before $kind');
+      final after = find.text('After $kind');
+      expect(before, findsOneWidget);
+      expect(after, findsOneWidget);
+      expect(
+        tester.getTopLeft(before).dy,
+        outdated
+            ? lessThan(tester.getTopLeft(after).dy)
+            : tester.getTopLeft(after).dy,
+      );
+      final approve = find.byKey(const ValueKey('approve-10'));
+      if (outdated) {
+        expect(approve, findsNothing);
+        expect(
+          find.byKey(const ValueKey('request-changes-10')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('reject-10')), findsOneWidget);
+        await tester.tap(find.text('View latest published data'));
+        await tester.pumpAndSettle();
+        expect(find.text('Current album'), findsOneWidget);
+      } else {
+        expect(approve, findsOneWidget);
+        await tester.tap(approve);
+        await tester.pumpAndSettle();
+        expect(repository.approveCalls, 1);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final outdated in [false, true]) {
     testWidgets(
       'album order comparison and review actions, outdated: $outdated',
@@ -310,7 +363,9 @@ void main() {
   }
 
   for (final entityType in CatalogSubmissionEntityType.values.where(
-    (type) => type != CatalogSubmissionEntityType.trackUpdate,
+    (type) =>
+        type != CatalogSubmissionEntityType.trackUpdate &&
+        !type.isMetadataUpdate,
   )) {
     testWidgets('shows separate external links for ${entityType.label}', (
       tester,
@@ -1208,6 +1263,38 @@ class _FakeReviewRepository extends Fake
 
   @override
   Future<void> releaseLease(int requesterId, String leaseToken) async {}
+}
+
+class _MetadataReviewRepository extends _FakeReviewRepository {
+  _MetadataReviewRepository(this.kind, this.outdated);
+
+  final String kind;
+  final bool outdated;
+
+  @override
+  CatalogSubmission get submission {
+    final field = kind == 'author' ? 'currentName' : 'title';
+    return CatalogSubmission.fromJson({
+      'id': 10,
+      'entityType': '${kind}_update',
+      'entityId': 42,
+      'requesterUserId': 7,
+      'status': 'pending_review',
+      'snapshot': {},
+      'entity': {
+        'before': {field: 'Before $kind'},
+        'after': {field: 'After $kind'},
+        'current': {field: 'Current $kind'},
+        'changedFields': [field],
+        'targetAvailable': true,
+        'isOutdated': outdated,
+        'reason': 'Correct the published name',
+      },
+      'createdAt': '2026-10-21T12:00:00Z',
+      'submittedAt': '2026-10-21T12:00:00Z',
+      'updatedAt': '2026-10-21T12:00:00Z',
+    });
+  }
 }
 
 class _OrderReviewRepository extends _FakeReviewRepository {
