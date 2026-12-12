@@ -1,0 +1,46 @@
+name: Publish console PR 17 preview
+
+on:
+  push:
+    branches: [codex/console-pr17-preview-3fd58c9]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  preview:
+    if: github.repository == 'mishkov/esketit_music_console'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: ghcr.io/mishkov/esketit_music_console:pr-17-3fd58c9
+      SOURCE_COMMIT: 3fd58c918316c75194d0dcefc251f3c5e5362c07
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 3fd58c918316c75194d0dcefc251f3c5e5362c07
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Publish the preview tag
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --file deploy/Dockerfile \
+            --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.revision=$SOURCE_COMMIT" \
+            --tag "$IMAGE" --push .
+
+      - name: Verify the published image over HTTPS
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect "$IMAGE"
+          docker buildx imagetools inspect --raw "$IMAGE" \
+            | jq -e '[.manifests[] | .platform | select(.os == "linux") | .architecture] | contains(["amd64", "arm64"])'
+          docker pull "$IMAGE"
+          bash deploy/smoke_test.sh "$IMAGE"
