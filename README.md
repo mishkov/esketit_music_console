@@ -1,12 +1,42 @@
-# esketit_music_console
+# Esketit Music Console
 
-A new Flutter project.
+The web console for managing your Esketit Music server and catalog.
+
+## Deploy on the same VPS
+
+First, complete the [server’s Docker Compose setup](https://github.com/mishkov/esketit_music_server#install-with-docker-compose)
+on Ubuntu 24.04 and wait for `Server ready at https://…`. Then run these
+commands over SSH on that VPS.
+
+```bash
+sudo apt install -y unzip xz-utils zip libglu1-mesa
+git clone https://github.com/mishkov/esketit_music_console.git
+cd esketit_music_console
+./deploy/console.sh
+```
+
+The first run downloads Flutter and builds the web console on the VPS. The
+installer reads your server address and publishes `/console/` through the
+server’s existing Caddy container and HTTPS certificate. This works with the
+hostname or public IP you used in the server setup.
+
+Open the console URL printed at the end (for example,
+`https://music.example.com/console/`) and sign in with the admin account you
+created during server setup.
+
+### Update the console
+
+From the console checkout, run:
+
+```bash
+git pull --ff-only && ./deploy/console.sh
+```
 
 ## Sentry
 
-Sentry error reporting, structured logs, and performance tracing are enabled by
-default. The project DSN is compiled in and can be overridden or disabled with
-`--dart-define=SENTRY_DSN=...`. The environment and trace sample rate can be set
+The VPS installer disables Sentry. For manual Flutter builds, the project DSN
+is compiled in by default. Override it with `--dart-define=SENTRY_DSN=...` or
+pass an empty value to disable it. Set the environment and trace sample rate
 with `SENTRY_ENVIRONMENT` and `SENTRY_TRACES_SAMPLE_RATE`.
 
 To expose an intentional test-error button in Settings, run:
@@ -20,14 +50,6 @@ flutter run -d chrome \
 Press **Verify Sentry setup** and confirm that `Sentry setup verification`
 appears in the `esketit-console` Sentry project.
 
-# How to deploy
-
-Ensure that main.dart has right base url then run
-
-```bash
-flutter build web --release --base-href /console/ && rsync -av --delete build/web/ mishkov@46.101.162.92:/var/www/esketit_music_console/console
-```
-
 ## AI agent / MCP settings
 
 Administrators with `access_control.manage` can open **Settings → AI Agent / MCP**
@@ -40,7 +62,6 @@ This screen requires the server's `GET/PATCH /api/mcp/settings` endpoints.
 The dedicated MCP connection credential is configured on the server and is
 never returned to the console. The screen reports whether it is configured.
 Permissions, upload limits, and review lifecycle rules remain server-enforced.
-
 
 ## Published track update reviews
 
