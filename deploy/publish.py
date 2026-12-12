@@ -1,15 +1,18 @@
 """Publish the console through the server installer's Caddy container."""
 
+import argparse
 import fcntl
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 
 SERVER_DIR = Path("/opt/esketit-compose")
+IMAGE = "ghcr.io/mishkov/esketit_music_console:latest"
 WEB_ROOT = "/config/esketit-console"
 CURRENT = f"{WEB_ROOT}/current"
 API_PROXY = "\treverse_proxy api:8080\n"
@@ -37,6 +40,15 @@ def server_url():
 
 def run(*args, **options):
     return subprocess.run(args, check=True, **options)
+
+
+def copy_bundle(image, destination):
+    container = run("docker", "create", "--pull=never", "--", image,
+                    capture_output=True, text=True).stdout.strip()
+    try:
+        run("docker", "cp", f"{container}:/console/.", destination)
+    finally:
+        run("docker", "rm", container, stdout=subprocess.DEVNULL)
 
 
 def fetch(url, path):
@@ -135,20 +147,26 @@ def publish(build, url):
 
 
 def main():
-    if len(sys.argv) == 1:
-        print(server_url())
-        return
-
-    build, expected_url = sys.argv[1:]
-    with (SERVER_DIR / "deploy.lock").open("a") as lock:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--local-image", metavar="IMAGE",
+                        help="Install a console image already loaded into Docker.")
+    args = parser.parse_args()
+    server_url()
+    image = args.local_image or IMAGE
+    if not args.local_image:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise ValueError("Another deployment is running. Try again when it finishes.") from None
-        url = server_url()
-        if url != expected_url:
-            raise ValueError("The server address changed during the build. Run the installer again.")
-        publish(Path(build), url)
+            run("docker", "pull", image)
+        except subprocess.CalledProcessError:
+            raise ValueError(f"Could not pull {image}. Check that the package is published and public.") from None
+
+    with tempfile.TemporaryDirectory(prefix="esketit-console-") as build:
+        copy_bundle(image, build)
+        with (SERVER_DIR / "deploy.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError("Another deployment is running. Try again when it finishes.") from None
+            publish(Path(build), server_url())
 
 
 if __name__ == "__main__":

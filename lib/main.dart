@@ -89,7 +89,7 @@ class AppRoot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseUri = Uri.parse(
+    final baseUri = Uri.base.resolve(
       const String.fromEnvironment(
         'ESKETIT_API_BASE_URL',
         // DO NOT REMOVE ANY COMMENDTED LINES HERE BECAUSE THEY ARE USED TO QUICKLY SWITCH SERVER.

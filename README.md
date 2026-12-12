@@ -9,16 +9,15 @@ on Ubuntu 24.04 and wait for `Server ready at https://…`. Then run these
 commands over SSH on that VPS.
 
 ```bash
-sudo apt install -y unzip xz-utils zip libglu1-mesa
 git clone https://github.com/mishkov/esketit_music_console.git
 cd esketit_music_console
 ./deploy/console.sh
 ```
 
-The first run downloads Flutter and builds the web console on the VPS. The
-installer reads your server address and publishes `/console/` through the
-server’s existing Caddy container and HTTPS certificate. This works with the
-hostname or public IP you used in the server setup.
+The installer pulls a prebuilt console image from GitHub Container Registry and
+serves its files at `/console/` through the existing Caddy container. The console
+uses the same hostname or public IP and HTTPS certificate as the server. Docker
+and the other tools installed during server setup are sufficient for this step.
 
 Open the console URL printed at the end (for example,
 `https://music.example.com/console/`) and sign in with the admin account you
@@ -26,11 +25,19 @@ created during server setup.
 
 ### Update the console
 
-From the console checkout, run:
+From the console checkout, pull the latest instructions and install the latest
+published image.
 
 ```bash
 git pull --ff-only && ./deploy/console.sh
 ```
+
+## Container releases
+
+GitHub Actions publishes `ghcr.io/mishkov/esketit_music_console` for Linux x86-64
+and ARM64 on pushes to `main`. It tags each image with `sha-<commit>` and updates
+`latest` for the current `main` commit. After the first publish, set the package
+visibility to **Public** in GitHub so a fresh VPS can pull it anonymously.
 
 ## Sentry
 
