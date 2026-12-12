@@ -1,12 +1,55 @@
-# esketit_music_console
+# Esketit Music Console
 
-A new Flutter project.
+The web console for managing your Esketit Music server and catalog.
+
+## Deploy on the same VPS
+
+First, complete the [server’s Docker Compose setup](https://github.com/mishkov/esketit_music_server#install-with-docker-compose)
+on Ubuntu 24.04 and wait for `Server ready at https://…`. Then run these
+commands over SSH on that VPS.
+
+```bash
+git clone https://github.com/mishkov/esketit_music_console.git
+cd esketit_music_console
+./deploy/console.sh
+```
+
+The installer pulls a prebuilt console image from GitHub Container Registry and
+serves its files at `/console/` through the existing Caddy container. The console
+uses the same hostname or public IP and HTTPS certificate as the server. Docker
+and the other tools installed during server setup are sufficient for this step.
+The first install briefly restarts Caddy to load the console route. Console
+updates replace the served files in place.
+
+Open the console URL printed at the end (for example,
+`https://music.example.com/console/`) and sign in with the admin account you
+created during server setup.
+
+If the HTTPS check fails, run `sudo ./deploy/compose.sh status` from the
+**server** checkout. The installer reports connection and certificate errors
+for both the local proxy and the public address.
+
+### Update the console
+
+From the console checkout, pull the latest instructions and install the latest
+published image.
+
+```bash
+git pull --ff-only && ./deploy/console.sh
+```
+
+## Container releases
+
+GitHub Actions publishes `ghcr.io/mishkov/esketit_music_console` for Linux x86-64
+and ARM64 on pushes to `main`. It tags each image with `sha-<commit>` and updates
+`latest` for the current `main` commit. After the first publish, set the package
+visibility to **Public** in GitHub so a fresh VPS can pull it anonymously.
 
 ## Sentry
 
-Sentry error reporting, structured logs, and performance tracing are enabled by
-default. The project DSN is compiled in and can be overridden or disabled with
-`--dart-define=SENTRY_DSN=...`. The environment and trace sample rate can be set
+The VPS installer disables Sentry. For manual Flutter builds, the project DSN
+is compiled in by default. Override it with `--dart-define=SENTRY_DSN=...` or
+pass an empty value to disable it. Set the environment and trace sample rate
 with `SENTRY_ENVIRONMENT` and `SENTRY_TRACES_SAMPLE_RATE`.
 
 To expose an intentional test-error button in Settings, run:
@@ -20,14 +63,6 @@ flutter run -d chrome \
 Press **Verify Sentry setup** and confirm that `Sentry setup verification`
 appears in the `esketit-console` Sentry project.
 
-# How to deploy
-
-Ensure that main.dart has right base url then run
-
-```bash
-flutter build web --release --base-href /console/ && rsync -av --delete build/web/ mishkov@46.101.162.92:/var/www/esketit_music_console/console
-```
-
 ## AI agent / MCP settings
 
 Administrators with `access_control.manage` can open **Settings → AI Agent / MCP**
@@ -40,7 +75,6 @@ This screen requires the server's `GET/PATCH /api/mcp/settings` endpoints.
 The dedicated MCP connection credential is configured on the server and is
 never returned to the console. The screen reports whether it is configured.
 Permissions, upload limits, and review lifecycle rules remain server-enforced.
-
 
 ## Published track update reviews
 
