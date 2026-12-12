@@ -19,7 +19,8 @@ cleanup() {
   docker rm -f "$proxy" "$api" >/dev/null 2>&1 || true
   docker volume rm "$volume" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
-  sudo rm -f -- "$server_dir/Caddyfile" "$server_dir/state.json" "$server_dir/deploy.lock"
+  sudo rm -f -- "$server_dir/Caddyfile" "$server_dir/Caddyfile.new" \
+    "$server_dir/state.json" "$server_dir/deploy.lock"
   sudo rmdir "$server_dir"
   rm -rf -- "$work"
 }
@@ -72,8 +73,15 @@ if [[ "$bind_ip" != 127.0.0.1 ]] && "${https[@]}" \
   exit 1
 fi
 
+# An atomic host-side edit leaves the running file bind mount on the old inode.
+sudo cp -- "$server_dir/Caddyfile" "$server_dir/Caddyfile.new"
+sudo mv -- "$server_dir/Caddyfile.new" "$server_dir/Caddyfile"
+before=$(docker inspect --format '{{.State.StartedAt}}' "$proxy")
 sudo env CURL_CA_BUNDLE="$ca" ./deploy/console.sh --local-image "$image"
+after_install=$(docker inspect --format '{{.State.StartedAt}}' "$proxy")
+test "$before" != "$after_install"
 sudo env CURL_CA_BUNDLE="$ca" ./deploy/console.sh --local-image "$image"
+test "$(docker inspect --format '{{.State.StartedAt}}' "$proxy")" = "$after_install"
 "${https[@]}" "$url/console/" > "$work/index.html"
 grep -Fq '<base href="/console/">' "$work/index.html"
 "${https[@]}" "$url/console/main.dart.js" > "$work/main.dart.js"

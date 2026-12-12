@@ -18,6 +18,8 @@ The installer pulls a prebuilt console image from GitHub Container Registry and
 serves its files at `/console/` through the existing Caddy container. The console
 uses the same hostname or public IP and HTTPS certificate as the server. Docker
 and the other tools installed during server setup are sufficient for this step.
+The first install briefly restarts Caddy to load the console route. Console
+updates replace the served files in place.
 
 Open the console URL printed at the end (for example,
 `https://music.example.com/console/`) and sign in with the admin account you
