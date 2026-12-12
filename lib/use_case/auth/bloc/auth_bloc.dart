@@ -6,6 +6,8 @@ import 'package:esketit_music_console/errors/app_error.dart';
 import 'package:esketit_music_console/use_case/auth/auth_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../privacy_policy/privacy_policy_consent.dart';
+
 enum AuthStatus { restoring, authenticated, unauthenticated }
 
 sealed class AuthEvent extends Equatable {
@@ -40,9 +42,12 @@ class AuthCurrentUserRefreshRequested extends AuthEvent {
 }
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
-  AuthBloc({required AuthRepository authRepository})
-    : _authRepository = authRepository,
-      super(const AuthState.initial()) {
+  AuthBloc({
+    required AuthRepository authRepository,
+    PrivacyPolicyConsent? privacyConsent,
+  }) : _authRepository = authRepository,
+       _privacyConsent = privacyConsent,
+       super(const AuthState.initial()) {
     on<AuthSessionRestoreRequested>(_onRestoreRequested);
     on<AuthSignInRequested>(_onSignInRequested);
     on<AuthSignOutRequested>(_onSignOutRequested);
@@ -50,6 +55,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   final AuthRepository _authRepository;
+  final PrivacyPolicyConsent? _privacyConsent;
 
   Future<AuthSession?> refreshCurrentUser() {
     final completer = Completer<AuthSession?>();
@@ -61,8 +67,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthCurrentUserRefreshRequested event,
     Emitter<AuthState> emit,
   ) async {
+    final epoch = _privacyConsent?.sessionEpoch;
     try {
       final session = await _authRepository.refreshCurrentUser();
+      if (_privacyConsent?.sessionEpoch != epoch) {
+        event.completer?.complete(null);
+        return;
+      }
       if (session == null) {
         emit(
           state.copyWith(
@@ -82,7 +93,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       }
       event.completer?.complete(session);
     } catch (error, stackTrace) {
-      emit(state.copyWith(failure: _toFailure(error, stackTrace)));
+      if (_privacyConsent?.sessionEpoch == epoch) {
+        emit(state.copyWith(failure: _toFailure(error, stackTrace)));
+      }
       event.completer?.completeError(error, stackTrace);
     }
   }
@@ -99,8 +112,23 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       ),
     );
 
+    final consent = _privacyConsent;
+    final epoch = consent?.sessionEpoch;
+    // The restored credentials can reach the exempt policy endpoints while
+    // the authenticated profile request waits for agreement.
+    void showRestoredSession() {
+      final session = consent?.blockedSession;
+      if (session != null && state.status == AuthStatus.restoring) {
+        emit(
+          state.copyWith(status: AuthStatus.authenticated, session: session),
+        );
+      }
+    }
+
+    consent?.addListener(showRestoredSession);
     try {
       final session = await _authRepository.restoreSession();
+      if (consent?.sessionEpoch != epoch) return;
       if (session == null) {
         emit(
           state.copyWith(
@@ -120,6 +148,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         ),
       );
     } catch (error, stackTrace) {
+      if (consent?.sessionEpoch != epoch) return;
       emit(
         state.copyWith(
           status: AuthStatus.unauthenticated,
@@ -128,6 +157,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           failure: _toFailure(error, stackTrace),
         ),
       );
+    } finally {
+      consent?.removeListener(showRestoredSession);
     }
   }
 
@@ -167,6 +198,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(state.copyWith(isSubmitting: true, clearFailure: true));
+    _privacyConsent?.reset();
 
     try {
       await _authRepository.signOut();

@@ -5,6 +5,7 @@ import 'package:esketit_music_console/domain/album.dart';
 import 'package:esketit_music_console/domain/author.dart';
 import 'package:esketit_music_console/domain/catalog_publication_status.dart';
 import 'package:esketit_music_console/domain/catalog_submission.dart';
+import 'package:esketit_music_console/domain/privacy_policy/privacy_policy_version.dart';
 import 'package:esketit_music_console/esketit_rest_api/account_deletion/esketit_rest_api_account_deletion_requests_repository.dart';
 import 'package:esketit_music_console/esketit_rest_api/access_control/esketit_rest_api_access_control_repository.dart';
 import 'package:esketit_music_console/esketit_rest_api/auth/authenticated_http_client_proxy.dart';
@@ -15,6 +16,7 @@ import 'package:esketit_music_console/esketit_rest_api/telegram/esketit_rest_api
 import 'package:esketit_music_console/esketit_rest_api/track/esketit_rest_api_tracks_storage.dart';
 import 'package:esketit_music_console/esketit_rest_api/youtube/esketit_rest_api_youtube_cookies_repository.dart';
 import 'package:esketit_music_console/esketit_rest_api/youtube/esketit_rest_api_youtube_import_repository.dart';
+import 'package:esketit_music_console/esketit_rest_api/privacy_policy/esketit_rest_api_privacy_policy_repository.dart';
 import 'package:esketit_music_console/observability/sentry_import_repositories.dart';
 import 'package:esketit_music_console/ui/account_deletion/account_deletion_requests_screen.dart';
 import 'package:esketit_music_console/ui/access_control/access_control_screen.dart';
@@ -29,6 +31,9 @@ import 'package:esketit_music_console/ui/settings/settings_screen.dart';
 import 'package:esketit_music_console/ui/track/add_tracks_screen.dart';
 import 'package:esketit_music_console/ui/track/edit_track_screen.dart';
 import 'package:esketit_music_console/ui/utilities/utilities_screen.dart';
+import 'package:esketit_music_console/ui/privacy_policy/privacy_policy_access.dart';
+import 'package:esketit_music_console/ui/privacy_policy/privacy_policy_consent_notice.dart';
+import 'package:esketit_music_console/ui/privacy_policy/privacy_policy_screen.dart';
 import 'package:esketit_music_console/unassigned_layer/http_package_http_client.dart';
 import 'package:esketit_music_console/unassigned_layer/shared_preferences_auth_session_storage.dart';
 import 'package:esketit_music_console/use_case/account_deletion/account_deletion_requests_repository.dart';
@@ -42,6 +47,7 @@ import 'package:esketit_music_console/use_case/track/storage/tracks_storage.dart
 import 'package:esketit_music_console/use_case/track/tracks_list/bloc/track_list_bloc.dart';
 import 'package:esketit_music_console/use_case/youtube/youtube_cookies_repository.dart';
 import 'package:esketit_music_console/use_case/youtube/youtube_import_repository.dart';
+import 'package:esketit_music_console/use_case/privacy_policy/privacy_policy_consent.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -84,8 +90,21 @@ Future<void> main() async {
   }, appRunner: () => runApp(SentryWidget(child: const AppRoot())));
 }
 
-class AppRoot extends StatelessWidget {
+class AppRoot extends StatefulWidget {
   const AppRoot({super.key});
+
+  @override
+  State<AppRoot> createState() => _AppRootState();
+}
+
+class _AppRootState extends State<AppRoot> {
+  final _privacyConsent = PrivacyPolicyConsent();
+
+  @override
+  void dispose() {
+    _privacyConsent.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +120,7 @@ class AppRoot extends StatelessWidget {
     late final EsketitRestApiAuthRepository authRepository;
     final authenticatedHttpClient = AuthenticatedHttpClientProxy(
       httpClient: unauthenticatedHttpClient,
+      privacyConsent: _privacyConsent,
       refreshSession: ({forceRefresh = false}) =>
           authRepository.refreshSession(forceRefresh: forceRefresh),
     );
@@ -112,6 +132,12 @@ class AppRoot extends StatelessWidget {
 
     return MultiRepositoryProvider(
       providers: [
+        RepositoryProvider<EsketitRestApiPrivacyPolicyRepository>(
+          create: (_) => EsketitRestApiPrivacyPolicyRepository(
+            httpClient: authenticatedHttpClient,
+            server: baseUri,
+          ),
+        ),
         RepositoryProvider<McpSettingsRepository>(
           create: (_) => EsketitRestApiMcpSettingsRepository(
             httpClient: authenticatedHttpClient,
@@ -167,9 +193,10 @@ class AppRoot extends StatelessWidget {
       child: MultiBlocProvider(
         providers: [
           BlocProvider(
-            create: (_) =>
-                AuthBloc(authRepository: authRepository)
-                  ..add(const AuthSessionRestoreRequested()),
+            create: (_) => AuthBloc(
+              authRepository: authRepository,
+              privacyConsent: _privacyConsent,
+            )..add(const AuthSessionRestoreRequested()),
           ),
           BlocProvider(
             create: (context) => TrackListBloc(
@@ -179,14 +206,23 @@ class AppRoot extends StatelessWidget {
           ),
           BlocProvider(create: (_) => AppThemeModeCubit()..load()),
         ],
-        child: const MainApp(),
+        child: MainApp(privacyConsent: _privacyConsent),
       ),
     );
   }
 }
 
-class MainApp extends StatelessWidget {
-  const MainApp({super.key});
+class MainApp extends StatefulWidget {
+  const MainApp({super.key, required this.privacyConsent});
+
+  final PrivacyPolicyConsent privacyConsent;
+
+  @override
+  State<MainApp> createState() => _MainAppState();
+}
+
+class _MainAppState extends State<MainApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   Widget build(BuildContext context) {
@@ -194,6 +230,12 @@ class MainApp extends StatelessWidget {
       builder: (context, themePreference) {
         return MaterialApp(
           title: 'Esketit Music',
+          navigatorKey: _navigatorKey,
+          builder: (_, child) => PrivacyPolicyConsentNotice(
+            navigatorKey: _navigatorKey,
+            consent: widget.privacyConsent,
+            child: child!,
+          ),
           navigatorObservers: [_sentryNavigatorObserver],
           theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
           darkTheme: ThemeData(
@@ -249,6 +291,7 @@ enum _MainDestination {
   authors,
   catalogSubmissions,
   accountDeletionRequests,
+  privacyPolicy,
   utilities,
   settings,
 }
@@ -334,6 +377,7 @@ class _MainShellState extends State<MainShell> {
           _MainDestination.authors ||
           _MainDestination.catalogSubmissions ||
           _MainDestination.accountDeletionRequests ||
+          _MainDestination.privacyPolicy ||
           _MainDestination.utilities ||
           _MainDestination.settings => null,
         },
@@ -376,6 +420,10 @@ class _MainShellState extends State<MainShell> {
                           const AccountDeletionRequestsScreen(
                             key: ValueKey('account-deletion-requests'),
                           ),
+                        _MainDestination.privacyPolicy => PrivacyPolicyAccess(
+                          key: const ValueKey('privacy-policy'),
+                          builder: (_) => const PrivacyPolicyScreen(),
+                        ),
                         _MainDestination.utilities => const UtilitiesScreen(
                           key: ValueKey('utilities'),
                         ),
@@ -856,6 +904,13 @@ class _MainShellState extends State<MainShell> {
           ) ??
           false,
     );
+    final canManagePrivacyPolicy = context.select(
+      (AuthBloc bloc) =>
+          bloc.state.session?.user.hasPermission(
+            privacyPolicyManagePermission,
+          ) ??
+          false,
+    );
     final canManageAccountDeletions = context.select(
       (AuthBloc bloc) =>
           bloc.state.session?.user.hasPermission(
@@ -869,6 +924,7 @@ class _MainShellState extends State<MainShell> {
       _MainDestination.authors,
       if (showCatalog) _MainDestination.catalogSubmissions,
       if (canManageAccountDeletions) _MainDestination.accountDeletionRequests,
+      if (canManagePrivacyPolicy) _MainDestination.privacyPolicy,
       _MainDestination.utilities,
       _MainDestination.settings,
     ];
@@ -902,6 +958,11 @@ class _MainShellState extends State<MainShell> {
       Icons.assignment_outlined,
       Icons.assignment,
       'Account deletions',
+    ),
+    _MainDestination.privacyPolicy => (
+      Icons.policy_outlined,
+      Icons.policy,
+      'Privacy Policy',
     ),
     _MainDestination.utilities => (
       Icons.build_outlined,
