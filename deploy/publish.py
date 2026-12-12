@@ -13,6 +13,8 @@ import time
 
 SERVER_DIR = Path("/opt/esketit-compose")
 IMAGE = "ghcr.io/mishkov/esketit_music_console:latest"
+HEALTH_RESPONSE = b'{"status":"ok"}'
+SERVER_STATUS = "Run sudo ./deploy/compose.sh status from the Esketit Music Server checkout."
 WEB_ROOT = "/config/esketit-console"
 CURRENT = f"{WEB_ROOT}/current"
 API_PROXY = "\treverse_proxy api:8080\n"
@@ -33,7 +35,7 @@ def server_url():
     except FileNotFoundError:
         raise ValueError("Complete the server's Docker Compose setup first.") from None
     if not state["admin_ready"] or state["pending"]:
-        raise ValueError("Finish the server deployment and check compose.sh status first.")
+        raise ValueError(f"Finish the server deployment first. {SERVER_STATUS}")
     address = state["address"]
     return f"https://[{address}]" if ":" in address else f"https://{address}"
 
@@ -51,13 +53,28 @@ def copy_bundle(image, destination):
         run("docker", "rm", container, stdout=subprocess.DEVNULL)
 
 
-def fetch(url, path):
-    host = url.removeprefix("https://")
-    response = subprocess.run(
-        ["curl", "--noproxy", "*", "-fsS", "--max-time", "3", "--connect-to",
-         f"{host}:443:127.0.0.1:443", url + path],
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+def request(url, path, connection):
+    return subprocess.run(
+        ["curl", "--noproxy", "*", "-fsS", "--max-time", "5", *connection, url + path],
+        capture_output=True,
     )
+
+
+def https_route(url):
+    host = url.removeprefix("https://")
+    loopback = ["--connect-to", f"{host}:443:127.0.0.1:443"]
+    failures = []
+    for label, connection in (("Loopback", loopback), ("Public address", [])):
+        result = request(url, "/healthz", connection)
+        if result.returncode == 0 and result.stdout.strip() == HEALTH_RESPONSE:
+            return connection
+        detail = result.stderr.decode(errors="replace").strip() or "Unexpected response body."
+        failures.append(f"{label} request failed. {detail}")
+    raise ValueError("\n".join([f"Server HTTPS check failed at {url}/healthz.", *failures, SERVER_STATUS]))
+
+
+def fetch(url, path, connection):
+    response = request(url, path, connection)
     return response.stdout if response.returncode == 0 else b""
 
 
@@ -74,9 +91,7 @@ def publish(build, url):
     bootstrap = (build / "flutter_bootstrap.js").read_bytes()
     if b'<base href="/console/">' not in index or not bootstrap:
         raise ValueError("Expected a Flutter web build with base href /console/.")
-    health = b'{"status":"ok"}'
-    if fetch(url, "/healthz").strip() != health:
-        raise ValueError(f"Server HTTPS check failed at {url}/healthz. Run compose.sh status.")
+    connection = https_route(url)
 
     containers = run(
         "docker", "ps", "--quiet",
@@ -122,9 +137,9 @@ def publish(build, url):
             caddyfile.write_text(config)
         reload_caddy()
         for _ in range(10):
-            if (fetch(url, "/console/") == index
-                    and fetch(url, "/console/flutter_bootstrap.js") == bootstrap
-                    and fetch(url, "/healthz").strip() == health):
+            if (fetch(url, "/console/", connection) == index
+                    and fetch(url, "/console/flutter_bootstrap.js", connection) == bootstrap
+                    and fetch(url, "/healthz", connection).strip() == HEALTH_RESPONSE):
                 break
             time.sleep(1)
         else:

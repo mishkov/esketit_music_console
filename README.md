@@ -23,6 +23,10 @@ Open the console URL printed at the end (for example,
 `https://music.example.com/console/`) and sign in with the admin account you
 created during server setup.
 
+If the HTTPS check fails, run `sudo ./deploy/compose.sh status` from the
+**server** checkout. The installer reports connection and certificate errors
+for both the local proxy and the public address.
+
 ### Update the console
 
 From the console checkout, pull the latest instructions and install the latest

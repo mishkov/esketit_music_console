@@ -29,6 +29,7 @@ jobs:
         run: |
           docker buildx build --file deploy/Dockerfile --tag esketit-console:pr --load .
           bash deploy/smoke_test.sh esketit-console:pr
+          bash deploy/smoke_test.sh esketit-console:pr 127.0.0.2 127.0.0.2
 
   publish:
     name: Publish to GitHub Container Registry
