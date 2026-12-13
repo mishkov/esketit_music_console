@@ -1,3 +1,4 @@
+import 'package:esketit_music_console/ui/shared/media_image.dart';
 import 'package:flutter/material.dart';
 import 'package:esketit_music_console/ui/catalog_submission/full_screen_album_image.dart';
 
@@ -27,7 +28,8 @@ class AlbumCoverPreview extends StatelessWidget {
         height: size,
         child: url.isEmpty
             ? placeholder
-            : Image.network(
+            : buildMediaImage(
+                context,
                 url,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => placeholder,

@@ -1,3 +1,4 @@
+import 'package:esketit_music_console/ui/shared/media_image.dart';
 import 'package:esketit_music_console/domain/catalog_submission.dart';
 import 'package:esketit_music_console/domain/album.dart';
 import 'package:esketit_music_console/domain/author.dart';
@@ -327,7 +328,8 @@ class _DetailView extends StatelessWidget {
                       children: [
                         if (artist.photoPath != null) ...[
                           ClipOval(
-                            child: Image.network(
+                            child: buildMediaImage(
+                              context,
                               context
                                   .read<TracksStorage>()
                                   .resolveAuthorPhotoUrl(artist.photoPath!),

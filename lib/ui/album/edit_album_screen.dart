@@ -1,3 +1,4 @@
+import 'package:esketit_music_console/ui/shared/media_image.dart';
 import 'package:esketit_music_console/domain/track_number_assignment.dart';
 import 'package:esketit_music_console/ui/catalog_submission/album_track_order_dialog.dart';
 import 'package:esketit_music_console/use_case/auth/bloc/auth_bloc.dart';
@@ -1076,11 +1077,13 @@ class _CoverSuggestionGrid extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(
+                      buildMediaImage(
+                        context,
                         suggestion.imageUrl,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) {
-                          return Image.network(
+                          return buildMediaImage(
+                            context,
                             suggestion.thumbnailUrl,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) {
@@ -1095,14 +1098,15 @@ class _CoverSuggestionGrid extends StatelessWidget {
                             },
                           );
                         },
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) {
-                            return child;
-                          }
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        },
+                        frameBuilder:
+                            (context, child, frame, wasSynchronouslyLoaded) {
+                              if (frame != null || wasSynchronouslyLoaded) {
+                                return child;
+                              }
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            },
                       ),
                       Positioned(
                         right: 8,

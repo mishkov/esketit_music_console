@@ -4,7 +4,7 @@ import 'dart:html' as html;
 
 import 'package:esketit_music_console/ui/catalog_submission/audio_object_url.dart';
 
-class BrowserAudioObjectUrlFactory implements AudioObjectUrlFactory {
+class PlatformAudioObjectUrlFactory implements AudioObjectUrlFactory {
   @override
   String create(List<int> bytes, {String? contentType}) {
     final blob = html.Blob([bytes], contentType ?? 'audio/mpeg');

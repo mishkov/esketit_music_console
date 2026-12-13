@@ -1,3 +1,4 @@
+import 'package:esketit_music_console/ui/shared/media_image.dart';
 import 'package:esketit_music_console/esketit_rest_api/mcp/esketit_rest_api_mcp_settings_repository.dart';
 import 'package:esketit_music_console/use_case/mcp/mcp_settings_repository.dart';
 import 'package:esketit_music_console/domain/account_deletion_request.dart';
@@ -10,6 +11,7 @@ import 'package:esketit_music_console/esketit_rest_api/account_deletion/esketit_
 import 'package:esketit_music_console/esketit_rest_api/access_control/esketit_rest_api_access_control_repository.dart';
 import 'package:esketit_music_console/esketit_rest_api/auth/authenticated_http_client_proxy.dart';
 import 'package:esketit_music_console/esketit_rest_api/auth/esketit_rest_api_auth_repository.dart';
+import 'package:esketit_music_console/esketit_rest_api/esketit_rest_api_media_client.dart';
 import 'package:esketit_music_console/esketit_rest_api/catalog_submission/esketit_rest_api_catalog_submission_repository.dart';
 import 'package:esketit_music_console/esketit_rest_api/lyrics/esketit_rest_api_lyrics_search_repository.dart';
 import 'package:esketit_music_console/esketit_rest_api/telegram/esketit_rest_api_telegram_import_repository.dart';
@@ -132,6 +134,13 @@ class _AppRootState extends State<AppRoot> {
 
     return MultiRepositoryProvider(
       providers: [
+        RepositoryProvider<EsketitRestApiMediaClient>(
+          create: (_) => EsketitRestApiMediaClient(
+            baseUri: baseUri,
+            authenticatedHttpClient: authenticatedHttpClient,
+            consent: _privacyConsent,
+          ),
+        ),
         RepositoryProvider<EsketitRestApiPrivacyPolicyRepository>(
           create: (_) => EsketitRestApiPrivacyPolicyRepository(
             httpClient: authenticatedHttpClient,
@@ -1441,12 +1450,13 @@ class _TrackAlbumCover extends StatelessWidget {
         aspectRatio: 1,
         child: imageUrl.isEmpty
             ? placeholder
-            : Image.network(
+            : buildMediaImage(
+                context,
                 imageUrl,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => placeholder,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) {
+                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                  if (frame != null || wasSynchronouslyLoaded) {
                     return child;
                   }
                   return Stack(

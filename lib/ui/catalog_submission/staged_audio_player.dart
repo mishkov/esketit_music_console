@@ -50,7 +50,7 @@ class _StagedAudioPlayerState extends State<StagedAudioPlayer> {
     super.initState();
     _player = AudioPlayer();
     unawaited(_player.setVolume(_volume));
-    _urlFactory = widget.objectUrlFactory ?? BrowserAudioObjectUrlFactory();
+    _urlFactory = widget.objectUrlFactory ?? PlatformAudioObjectUrlFactory();
     _positionSubscription = _player.positionStream.listen((position) {
       if (!mounted) return;
       setState(() => _position = position);
@@ -246,9 +246,9 @@ class _StagedAudioPlayerState extends State<StagedAudioPlayer> {
       return;
     }
 
+    final sourceGeneration = _sourceGeneration;
     try {
       if (_objectUrl == null) {
-        final sourceGeneration = _sourceGeneration;
         setState(() {
           _isLoading = true;
           _error = null;
@@ -263,10 +263,14 @@ class _StagedAudioPlayerState extends State<StagedAudioPlayer> {
                 widget.publishedAudioPath!,
               );
         if (!mounted || sourceGeneration != _sourceGeneration) return;
-        final url = _urlFactory.create(
+        final url = await _urlFactory.create(
           data.bytes,
           contentType: data.contentType,
         );
+        if (!mounted || sourceGeneration != _sourceGeneration) {
+          _urlFactory.revoke(url);
+          return;
+        }
         _disposeObjectUrl();
         _objectUrl = url;
         await _player.setUrl(url);
@@ -278,7 +282,7 @@ class _StagedAudioPlayerState extends State<StagedAudioPlayer> {
       }
       unawaited(_playAndReportErrors());
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || sourceGeneration != _sourceGeneration) return;
       setState(() {
         _error = '$error';
         _isLoading = false;

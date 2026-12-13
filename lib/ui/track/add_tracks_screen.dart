@@ -1,3 +1,4 @@
+import 'package:esketit_music_console/ui/shared/media_image.dart';
 import 'package:esketit_music_console/ui/track/track_number_field.dart';
 import 'dart:typed_data';
 
@@ -2951,7 +2952,8 @@ class _YouTubeImportTabState extends State<_YouTubeImportTab> {
                               borderRadius: BorderRadius.circular(16),
                               child: AspectRatio(
                                 aspectRatio: 1,
-                                child: Image.network(
+                                child: buildMediaImage(
+                                  context,
                                   item.coverImageUrl!,
                                   fit: BoxFit.cover,
                                   errorBuilder: (context, error, stackTrace) =>
