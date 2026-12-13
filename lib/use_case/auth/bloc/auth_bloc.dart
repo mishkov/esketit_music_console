@@ -166,6 +166,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthSignInRequested event,
     Emitter<AuthState> emit,
   ) async {
+    _privacyConsent?.reset();
     emit(state.copyWith(isSubmitting: true, clearFailure: true));
 
     try {

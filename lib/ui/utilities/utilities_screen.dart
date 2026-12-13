@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:esketit_music_console/domain/file/media_file_info.dart';
+import 'package:esketit_music_console/esketit_rest_api/esketit_rest_api_media_client.dart';
+import 'package:esketit_music_console/ui/shared/media_audio_source.dart';
 import 'package:esketit_music_console/use_case/track/storage/tracks_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,6 +17,7 @@ class UtilitiesScreen extends StatefulWidget {
 
 class _UtilitiesScreenState extends State<UtilitiesScreen> {
   final AudioPlayer _player = AudioPlayer();
+  late final _mediaSource = MediaAudioSource(_player.setUrl);
 
   List<MediaFileInfo> _unusedSongs = const [];
   bool _isLoading = true;
@@ -66,15 +69,13 @@ class _UtilitiesScreenState extends State<UtilitiesScreen> {
     _positionSubscription?.cancel();
     _durationSubscription?.cancel();
     _playerStateSubscription?.cancel();
+    _mediaSource.clear();
     _player.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    setState(() {
-      
-    });
     return Padding(
       padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 16),
       child: Column(
@@ -250,6 +251,7 @@ class _UtilitiesScreenState extends State<UtilitiesScreen> {
   }
 
   Future<void> _togglePlayback(MediaFileInfo file) async {
+    if (_loadingSongUrl == file.url) return;
     if (_currentSongUrl == file.url) {
       await _toggleCurrentPlayback();
       return;
@@ -261,17 +263,18 @@ class _UtilitiesScreenState extends State<UtilitiesScreen> {
     });
 
     try {
-      await _player.setUrl(file.url);
-      await _player.play();
-      if (!mounted) {
-        return;
-      }
+      final loaded = await _mediaSource.setUrl(
+        file.url,
+        media: context.read<EsketitRestApiMediaClient?>(),
+      );
+      if (!mounted || !loaded) return;
       setState(() {
         _currentSongUrl = file.url;
         _loadingSongUrl = null;
       });
+      await _player.play();
     } catch (error) {
-      if (!mounted) {
+      if (!mounted || (_loadingSongUrl ?? _currentSongUrl) != file.url) {
         return;
       }
       setState(() {
@@ -293,6 +296,7 @@ class _UtilitiesScreenState extends State<UtilitiesScreen> {
   }
 
   Future<void> _stopPlayback() async {
+    _mediaSource.clear();
     await _player.stop();
     if (!mounted) {
       return;
@@ -312,7 +316,8 @@ class _UtilitiesScreenState extends State<UtilitiesScreen> {
       _errorMessage = null;
     });
 
-    final wasCurrent = _currentSongUrl == file.url;
+    final wasCurrent =
+        _currentSongUrl == file.url || _loadingSongUrl == file.url;
     try {
       if (wasCurrent) {
         await _stopPlayback();

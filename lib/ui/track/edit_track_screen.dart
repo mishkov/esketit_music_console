@@ -13,10 +13,12 @@ import 'package:esketit_music_console/domain/track_lyrics_import.dart';
 import 'package:esketit_music_console/domain/track_metadata_validation.dart';
 import 'package:esketit_music_console/domain/track_source_metadata.dart';
 import 'package:esketit_music_console/errors/http_app_error.dart';
+import 'package:esketit_music_console/esketit_rest_api/esketit_rest_api_media_client.dart';
 import 'package:esketit_music_console/firebase/track/storage_file.dart';
 import 'package:esketit_music_console/ui/album/album_picker.dart';
 import 'package:esketit_music_console/ui/album/albums_support.dart';
 import 'package:esketit_music_console/ui/album/edit_album_screen.dart';
+import 'package:esketit_music_console/ui/shared/media_audio_source.dart';
 import 'package:esketit_music_console/ui/track/track_metadata_editor.dart';
 import 'package:esketit_music_console/unassigned_layer/cross_file.dart';
 import 'package:esketit_music_console/use_case/lyrics/lyrics_search_repository.dart';
@@ -2421,6 +2423,7 @@ class _TrackMiniPlayer extends StatefulWidget {
 
 class _TrackMiniPlayerState extends State<_TrackMiniPlayer> {
   final AudioPlayer _player = AudioPlayer();
+  late final _mediaSource = MediaAudioSource(_player.setUrl);
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration?>? _durationSubscription;
   StreamSubscription<PlayerState>? _playerStateSubscription;
@@ -2479,6 +2482,7 @@ class _TrackMiniPlayerState extends State<_TrackMiniPlayer> {
     _positionSubscription?.cancel();
     _durationSubscription?.cancel();
     _playerStateSubscription?.cancel();
+    _mediaSource.clear();
     _player.dispose();
     super.dispose();
   }
@@ -2615,11 +2619,15 @@ class _TrackMiniPlayerState extends State<_TrackMiniPlayer> {
     try {
       final trackFile = widget.trackFile;
       if (trackFile is StorageFile) {
-        await _player.setUrl(trackFile.downloadUrl);
+        final loaded = await _mediaSource.setUrl(
+          trackFile.downloadUrl,
+          media: context.read<EsketitRestApiMediaClient?>(),
+        );
+        if (!loaded) return;
       } else if (trackFile is CrossFile) {
         await _player.setFilePath(trackFile.file.path);
       }
-      if (!mounted) {
+      if (!mounted || sourceKey != _sourceKeyFor(widget.trackFile)) {
         return;
       }
       setState(() {
@@ -2627,7 +2635,7 @@ class _TrackMiniPlayerState extends State<_TrackMiniPlayer> {
         _isLoadingAudio = false;
       });
     } catch (error) {
-      if (!mounted) {
+      if (!mounted || sourceKey != _sourceKeyFor(widget.trackFile)) {
         return;
       }
       setState(() {
@@ -2658,6 +2666,7 @@ class _TrackMiniPlayerState extends State<_TrackMiniPlayer> {
   }
 
   void _resetAudio() {
+    _mediaSource.clear();
     _player.stop();
     widget.controller?._updatePosition(Duration.zero);
     setState(() {

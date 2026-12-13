@@ -1,3 +1,4 @@
+import 'package:esketit_music_console/ui/shared/media_image.dart';
 import 'package:esketit_music_console/domain/catalog_submission.dart';
 import 'package:esketit_music_console/use_case/track/storage/tracks_storage.dart';
 import 'package:flutter/material.dart';
@@ -130,7 +131,8 @@ class _AuthorPhoto extends StatelessWidget {
   final String url;
 
   @override
-  Widget build(BuildContext context) => Image.network(
+  Widget build(BuildContext context) => buildMediaImage(
+    context,
     url,
     key: const ValueKey('author-photo-image'),
     fit: BoxFit.contain,

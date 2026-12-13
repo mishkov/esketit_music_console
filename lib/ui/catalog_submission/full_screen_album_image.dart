@@ -1,3 +1,4 @@
+import 'package:esketit_music_console/ui/shared/media_image.dart';
 import 'package:flutter/material.dart';
 
 class FullScreenAlbumImage extends StatelessWidget {
@@ -14,7 +15,8 @@ class FullScreenAlbumImage extends StatelessWidget {
         children: [
           Positioned.fill(
             child: Center(
-              child: Image.network(
+              child: buildMediaImage(
+                context,
                 url,
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) => const Icon(

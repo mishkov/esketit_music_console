@@ -1,3 +1,4 @@
+import 'package:esketit_music_console/ui/shared/media_image.dart';
 import 'package:esketit_music_console/domain/album.dart';
 import 'package:esketit_music_console/domain/catalog_publication_status.dart';
 import 'package:esketit_music_console/domain/author.dart';
@@ -391,12 +392,13 @@ class _AlbumCover extends StatelessWidget {
         height: 70.4,
         child: imageUrl.isEmpty
             ? placeholder
-            : Image.network(
+            : buildMediaImage(
+                context,
                 imageUrl,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => placeholder,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) {
+                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                  if (frame != null || wasSynchronouslyLoaded) {
                     return child;
                   }
                   return Stack(

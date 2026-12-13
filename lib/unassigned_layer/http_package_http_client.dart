@@ -25,7 +25,14 @@ class HttpPackageHttpClient implements HttpClient {
     String path, {
     Map<String, String>? headers,
   }) async {
-    final response = await _client.get(_resolve(path), headers: headers);
+    final request = http.Request('GET', _resolve(path))
+      // The server returns media and downloads directly. Keep authenticated
+      // binary requests from forwarding credentials on redirects.
+      ..followRedirects = false
+      ..headers.addAll(headers ?? const {});
+    final response = await http.Response.fromStream(
+      await _client.send(request),
+    );
     return BinaryHttpResponse(
       statusCode: response.statusCode,
       bytes: response.bodyBytes,

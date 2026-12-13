@@ -1,3 +1,4 @@
+import 'package:esketit_music_console/ui/shared/media_image.dart';
 import 'package:esketit_music_console/domain/catalog_submission.dart';
 import 'package:esketit_music_console/ui/catalog_submission/album_cover_preview.dart';
 import 'package:esketit_music_console/use_case/track/storage/tracks_storage.dart';
@@ -154,7 +155,8 @@ class MetadataUpdateComparisonCard extends StatelessWidget {
           runSpacing: 8,
           children: [
             for (final path in value.whereType<String>())
-              Image.network(
+              buildMediaImage(
+                context,
                 resolve(path),
                 semanticLabel: 'Author photo',
                 width: 96,

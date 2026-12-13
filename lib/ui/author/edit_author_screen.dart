@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:esketit_music_console/ui/shared/media_image.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:esketit_music_console/domain/author.dart';
 import 'package:esketit_music_console/errors/http_app_error.dart';
@@ -623,12 +624,13 @@ class _AuthorPhotoCard extends StatelessWidget {
         errorBuilder: (context, error, stackTrace) => placeholder,
       );
     } else if (url != null && url.isNotEmpty) {
-      preview = Image.network(
+      preview = buildMediaImage(
+        context,
         url,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => placeholder,
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) {
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (frame != null || wasSynchronouslyLoaded) {
             return child;
           }
           return Stack(
