@@ -122,8 +122,20 @@ class EsketitRestApiAuthRepository implements AuthRepository {
 
     try {
       final response = await _authenticatedHttpClient.get('/auth/me');
+      final currentSession = _cachedSession;
+      if (currentSession == null || currentSession.user.id != session.user.id) {
+        return null;
+      }
+      if (response.statusCode != 200) {
+        throw HttpAppError(
+          message: 'Could not refresh the account profile',
+          path: '/auth/me',
+          statusCode: response.statusCode,
+          responseBody: response.response,
+        );
+      }
       final body = _decodeJsonMap(response.response, path: '/auth/me');
-      final refreshedSession = session.copyWith(user: _parseUser(body));
+      final refreshedSession = currentSession.copyWith(user: _parseUser(body));
       await _persistSession(refreshedSession);
       return refreshedSession;
     } on UnauthorizedAppError {
